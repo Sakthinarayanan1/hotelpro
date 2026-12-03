@@ -36,6 +36,13 @@ import {
   Wrench,
   PackageX,
   Activity,
+  ChefHat,
+  FlaskConical,
+  CalendarClock,
+  Flame,
+  BadgeCheck,
+  Soup,
+  BarChart3,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCatalogueStore } from "@/store/useCatalogueStore";
@@ -47,6 +54,7 @@ import { canViewScreen, formatRoleLabel } from "@/lib/procurement-utils";
 import { ProcurementScreenId } from "@/types/procurement";
 import type { CatalogueScreenId } from "@/lib/permissions";
 import type { StockScreenId } from "@/types/stock";
+import type { RecipeScreenId } from "@/types/recipes";
 
 interface CatalogueNavItem {
   href: string;
@@ -78,6 +86,24 @@ interface StockNavItem {
   icon: React.ComponentType<{ className?: string }>;
   screen: StockScreenId;
 }
+
+interface RecipeNavItem {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  screen: RecipeScreenId;
+}
+
+const recipeNavItems: RecipeNavItem[] = [
+  { href: "/recipes", label: "Recipe List", icon: ChefHat, screen: "R1" },
+  { href: "/recipes/new", label: "Recipe Editor", icon: FilePlus2, screen: "R2" },
+  { href: "/recipes/trials", label: "Scale-up Trials", icon: FlaskConical, screen: "R4" },
+  { href: "/production/plan", label: "Production Plan", icon: CalendarClock, screen: "R5" },
+  { href: "/production/batches", label: "Production Batches", icon: Flame, screen: "R6" },
+  { href: "/production/quality", label: "Batch Quality Check", icon: BadgeCheck, screen: "R7" },
+  { href: "/production/semi-prepared", label: "Semi-Prepared Stock", icon: Soup, screen: "R8" },
+  { href: "/production/history", label: "Batch History & Variance", icon: BarChart3, screen: "R9" },
+];
 
 const stockNavItems: StockNavItem[] = [
   { href: "/stock/visibility", label: "Stock Visibility", icon: Warehouse, screen: "S1" },
@@ -150,6 +176,9 @@ export function Sidebar() {
   const visibleStockNav = stockNavItems.filter((item) =>
     canViewScreen(role, item.screen)
   );
+  const visibleRecipeNav = recipeNavItems.filter((item) =>
+    canViewScreen(role, item.screen)
+  );
 
   const renderNavLink = (
     href: string,
@@ -208,7 +237,13 @@ export function Sidebar() {
               <div className="overflow-hidden">
                 <p className="font-heading text-lg font-semibold text-slate-900">HotelPro</p>
                 <p className="text-xs text-slate-500">
-                  {pathname.startsWith("/stock") ? "Stock & Store" : isProcurementActive ? "Procurement ERP" : "Catalogue Module"}
+                  {pathname.startsWith("/recipes") || pathname.startsWith("/production")
+                    ? "Recipes & Production"
+                    : pathname.startsWith("/stock")
+                    ? "Stock & Store"
+                    : isProcurementActive
+                    ? "Procurement ERP"
+                    : "Catalogue Module"}
                 </p>
               </div>
             )}
@@ -311,9 +346,40 @@ export function Sidebar() {
           </div>
           )}
 
+          {visibleRecipeNav.length > 0 && (
+          <div className="border-t border-slate-100 pt-3">
+            {!sidebarCollapsed && (
+              <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                Recipes & Production
+              </p>
+            )}
+            <div className="space-y-0.5">
+              {visibleRecipeNav.map((item) => {
+                const isActive =
+                  item.href === "/recipes"
+                    ? pathname === "/recipes"
+                    : item.href === "/recipes/new"
+                    ? pathname === "/recipes/new" ||
+                      (pathname.startsWith("/recipes/") &&
+                        pathname !== "/recipes/trials" &&
+                        !pathname.endsWith("/sop"))
+                    : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                return renderNavLink(
+                  item.href,
+                  item.label,
+                  item.icon,
+                  item.screen,
+                  isActive
+                );
+              })}
+            </div>
+          </div>
+          )}
+
           {visibleCatalogueNav.length === 0 &&
             visibleProcurementNav.length === 0 &&
             visibleStockNav.length === 0 &&
+            visibleRecipeNav.length === 0 &&
             !sidebarCollapsed && (
               <p className="px-3 py-2 text-xs text-slate-500">
                 No screens are assigned to this role.

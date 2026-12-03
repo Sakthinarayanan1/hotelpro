@@ -6,12 +6,16 @@ export type UserRole =
   | "store_manager"
   | "store_keeper"
   | "chef"
+  | "kitchen_head"
+  | "kitchen_floor"
+  | "quality_staff"
   | "accounts"
   | "owner";
 
 export * from "./procurement";
 export * from "./stock";
 export * from "./reorder";
+export * from "./recipes";
 
 export interface Category {
   id: string;

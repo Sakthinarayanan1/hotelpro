@@ -33,6 +33,12 @@ export function formatRoleLabel(role: UserRole): string {
       return "Store Keeper";
     case "chef":
       return "Chef";
+    case "kitchen_head":
+      return "Kitchen Head";
+    case "kitchen_floor":
+      return "Kitchen Floor";
+    case "quality_staff":
+      return "Quality Staff";
     case "accounts":
       return "Accounts";
     case "owner":

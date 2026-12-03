@@ -42,6 +42,14 @@ const titles: Record<string, string> = {
   "/procurement/duplicate-bills": "P13 · Duplicate Bill Review",
   "/procurement/credit-notes": "P14 · Credit Note & Refund",
   "/stock/issue": "S4 · Issue Stock",
+  "/recipes": "R1 · Recipe List",
+  "/recipes/new": "R2 · New Recipe",
+  "/recipes/trials": "R4 · Scale-up Trials",
+  "/production/plan": "R5 · Production Plan",
+  "/production/batches": "R6 · Production Batches",
+  "/production/quality": "R7 · Batch Quality Check",
+  "/production/semi-prepared": "R8 · Semi-prepared Stock",
+  "/production/history": "R9 · Batch History & Variance",
 };
 
 export function Header() {
@@ -70,6 +78,7 @@ export function Header() {
 
   const isProcurement = pathname.startsWith("/procurement");
   const isStock = pathname.startsWith("/stock");
+  const isRecipes = pathname.startsWith("/recipes") || pathname.startsWith("/production");
 
   const title =
     titles[pathname] ||
@@ -91,6 +100,14 @@ export function Header() {
       ? "P7 · Bill Detail & Approval"
       : pathname.startsWith("/procurement/vendors/statements/")
       ? "P9 · Vendor Statement"
+      : pathname.startsWith("/stock")
+      ? "Stock & Store"
+      : pathname.endsWith("/sop") && pathname.startsWith("/recipes/")
+      ? "R3 · Kitchen SOP View"
+      : pathname.startsWith("/recipes/")
+      ? "R2 · Recipe Editor"
+      : pathname.startsWith("/production/batches/")
+      ? "R6 · Production Batch Execution"
       : "HotelPro");
 
   return (
@@ -110,7 +127,9 @@ export function Header() {
             {title}
           </h1>
           <p className="text-xs text-slate-500">
-            {isProcurement
+            {isRecipes
+              ? "Module 4 · Recipes & Production"
+              : isProcurement
               ? "Module 2 · Purchase & Procurement"
               : isStock
               ? "Module 3 · Stock & Store"
@@ -142,6 +161,9 @@ export function Header() {
             <SelectItem value="store_manager">Store Manager</SelectItem>
             <SelectItem value="store_keeper">Store Keeper</SelectItem>
             <SelectItem value="chef">Chef</SelectItem>
+            <SelectItem value="kitchen_head">Kitchen Head</SelectItem>
+            <SelectItem value="kitchen_floor">Kitchen Floor</SelectItem>
+            <SelectItem value="quality_staff">Quality Staff</SelectItem>
             <SelectItem value="accounts">Accounts</SelectItem>
             <SelectItem value="owner">Owner</SelectItem>
           </SelectContent>
