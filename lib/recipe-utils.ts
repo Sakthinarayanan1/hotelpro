@@ -224,6 +224,8 @@ export function batchStatusBadgeClass(status: ProductionBatchStatus): string {
       return "bg-blue-100 text-blue-800 border-transparent";
     case "In Progress":
       return "bg-indigo-100 text-indigo-800 border-transparent";
+    case "On Hold":
+      return "bg-orange-100 text-orange-900 border-transparent";
     case "Awaiting Quality Check":
       return "bg-amber-100 text-amber-800 border-transparent";
     case "Passed":

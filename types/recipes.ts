@@ -1,3 +1,5 @@
+import type { MealPeriod } from "./sales";
+
 export type RecipeScreenId =
   | "R1"
   | "R2"
@@ -127,19 +129,151 @@ export interface ScaleUpTrial {
   recordedAt: string;
 }
 
+export type ProductionOutlet = "Main Kitchen" | "Outlet A" | "Outlet B" | "Banquet";
+
 export interface OutletDemand {
   id: string;
   date: string; // YYYY-MM-DD
-  outlet: "Main Kitchen" | "Outlet A" | "Outlet B" | "Banquet";
+  outlet: ProductionOutlet;
   outputItemId: string;
   requestedQty: number;
   unit: RecipeOutputUnit;
+  notes?: string;
+  updatedBy?: string;
+  updatedAt?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Dual-source production engine (Daily Demand + Special Order)
+// ---------------------------------------------------------------------------
+
+export type ProductionSourceType =
+  | "DAILY_PRODUCTION"
+  | "EVENT_PRODUCTION"
+  /** Legacy values kept so plans saved before the source rename still render. */
+  | "Daily Demand"
+  | "Special Order";
+
+export type ProductionPlanStatus =
+  | "Pending Stock Verification"
+  | "Stock Verified"
+  | "Shortage Flagged"
+  | "Batches Created"
+  | "Completed";
+
+export interface ProductionPlanOutletQty {
+  outlet: string;
+  qty: number;
+}
+
+export interface ProductionPlanOutputLine {
+  id: string;
+  recipeId?: string;
+  outputItemId: string;
+  itemName: string;
+  /** Approved recipe name, which is clearer than the stock output item label. */
+  recipeName?: string;
+  unit: RecipeOutputUnit;
+  demandQty: number;
+  availableFinishedQty: number;
+  availableSemiPreparedQty: number;
+  netQty: number;
+  outlets: ProductionPlanOutletQty[];
+  orderRefs: string[];
+  mealPeriod?: MealPeriod;
+  /** Forecast context retained on the official plan for audit. */
+  historicalAverage?: number;
+  aiForecastQty?: number;
+  adminAdjustmentReason?: string;
+  recipeMissing: boolean;
+  recipeCode?: string;
+  recipeVersion?: number;
+}
+
+export interface ProductionPlanIngredient {
+  id: string;
+  itemId: string;
+  requiredQty: number;
+  availableQty: number;
+  allocatedQty: number;
+  shortageQty: number;
+  unit: string;
+  isSemiPrepared: boolean;
+  usedBy: string[];
+  verified: boolean;
+}
+
+export interface ProductionPlan {
+  id: string;
+  planNumber: string; // PPN-0001
+  planDate: string; // YYYY-MM-DD
+  sourceType: ProductionSourceType;
+  mealPeriod?: MealPeriod;
+  forecastGeneratedAt?: string;
+  sourceRefIds: string[]; // order IDs, or DAILY-<date>
+  sourceRefLabels: string[]; // order numbers, or outlets
+  requiredBy?: string;
+  status: ProductionPlanStatus;
+  outputLines: ProductionPlanOutputLine[];
+  ingredients: ProductionPlanIngredient[];
+  purchaseRequestCode?: string;
+  storeNotes?: string;
+  verifiedAt?: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface FinishedGoodsStock {
+  itemId: string;
+  qty: number;
+  updatedAt: string;
+}
+
+export type ProductionMaterialRequestStatus =
+  | "Pending Store Manager"
+  | "Issued from Store"
+  | "Transferred from Outlet"
+  | "Purchase Requested"
+  | "Fulfilled";
+
+export interface ProductionMaterialRequest {
+  id: string;
+  requestNumber: string; // PMR-0001
+  batchId: string;
+  batchNumber: string;
+  productionPlanId?: string;
+  productionPlanNumber?: string;
+  itemId: string;
+  requiredQty: number;
+  availableQty: number;
+  shortageQty: number;
+  unit: string;
+  reason: string;
+  status: ProductionMaterialRequestStatus;
+  linkedPrCode?: string;
+  resolutionNotes?: string;
+  requestedBy: string;
+  requestedAt: string;
+  resolvedBy?: string;
+  resolvedAt?: string;
+}
+
+export interface BatchDistribution {
+  id: string;
+  outlet: string;
+  qty: number;
+  receivedQty: number;
+  unit: RecipeOutputUnit;
+  distributedAt: string;
+  distributedBy: string;
+  notes?: string;
 }
 
 export type ProductionBatchStatus =
   | "Planned"
   | "Ready"
   | "In Progress"
+  | "On Hold"
   | "Awaiting Quality Check"
   | "Passed"
   | "Adjustment Required"
@@ -183,6 +317,12 @@ export interface QualityInspection {
   overallScore: number;
   decision: "Pass" | "Adjust and Recheck" | "Reject";
   remarks: string;
+  /** Accepted quantity released to finished stock (defaults to actual output). */
+  acceptedQty?: number;
+  /** Rejected quantity logged against the batch. */
+  rejectedQty?: number;
+  /** Wastage recorded during inspection. */
+  wastageQty?: number;
 }
 
 export interface ProductionBatch {
@@ -195,8 +335,28 @@ export interface ProductionBatch {
   plannedDate: string;
   plannedQty: number;
   actualOutputQty: number;
+  acceptedQty?: number;
   outputUnit: RecipeOutputUnit;
   status: ProductionBatchStatus;
+  sourceType?: ProductionSourceType;
+  mealPeriod?: MealPeriod;
+  sourceRefId?: string;
+  sourceRefLabel?: string;
+  productionPlanId?: string;
+  productionPlanNumber?: string;
+  assignedChef?: string;
+  onHoldReason?: string;
+  /** Chef confirms the issued ingredients before cooking may start. */
+  ingredientsVerified?: boolean;
+  ingredientsVerifiedBy?: string;
+  ingredientsVerifiedAt?: string;
+  /** Materials already deducted when the batch started — prevents double deduction. */
+  stockIssued?: boolean;
+  /** Accepted output already posted to finished stock — prevents double posting. */
+  stockPosted?: boolean;
+  /** Material already issued to the kitchen for this batch (urgent replenishment). */
+  issuedMaterials?: { itemId: string; qty: number; unit: string }[];
+  distributions?: BatchDistribution[];
   ingredientUsages: BatchIngredientUsage[];
   wastages: BatchWastage[];
   sopProgress: {

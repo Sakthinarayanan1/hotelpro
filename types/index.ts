@@ -2,6 +2,8 @@ export type PurchaseType = "Local" | "Import" | "Contract" | "Internal";
 export type StockLevel = "In Stock" | "Low" | "Critical" | "Out of Stock";
 export type UserRole =
   | "admin"
+  | "manager"
+  | "cashier"
   | "purchase_manager"
   | "store_manager"
   | "store_keeper"
@@ -16,6 +18,7 @@ export * from "./procurement";
 export * from "./stock";
 export * from "./reorder";
 export * from "./recipes";
+export * from "./order-planning";
 
 export interface Category {
   id: string;

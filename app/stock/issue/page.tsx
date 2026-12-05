@@ -98,14 +98,20 @@ export default function IssueStockPage() {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  /** Chefs and staff only see their own requests; store roles see everything. */
-  const visibleRequests = useMemo(
-    () =>
+  /** Chefs and kitchen staff only see their own requests; store roles see everything. */
+  const visibleRequests = useMemo(() => {
+    const ownRoles =
       role === "chef"
-        ? requests.filter((r) => r.requesterRole === "Chef")
-        : requests,
-    [requests, role]
-  );
+        ? ["Chef"]
+        : role === "kitchen_head"
+        ? ["Kitchen Head"]
+        : role === "kitchen_floor"
+        ? ["Kitchen Staff"]
+        : null;
+    return ownRoles
+      ? requests.filter((r) => ownRoles.includes(r.requesterRole))
+      : requests;
+  }, [requests, role]);
 
   const departments = useMemo(
     () =>
@@ -282,7 +288,9 @@ export default function IssueStockPage() {
 
         {role === "purchase_manager" || role === "owner" ? (
           <ReadOnlyRoleNotice message="Stock issue transactions are managed by Store Keepers and Store Managers. You can review requests, availability and movement history here." />
-        ) : role === "chef" ? (
+        ) : role === "chef" ||
+          role === "kitchen_head" ||
+          role === "kitchen_floor" ? (
           <div className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm text-blue-900">
             <PackageSearch className="mt-0.5 h-4 w-4 shrink-0" />
             <span>

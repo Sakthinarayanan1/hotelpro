@@ -43,6 +43,7 @@ import {
   BadgeCheck,
   Soup,
   BarChart3,
+  LineChart,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCatalogueStore } from "@/store/useCatalogueStore";
@@ -98,10 +99,11 @@ const recipeNavItems: RecipeNavItem[] = [
   { href: "/recipes", label: "Recipe List", icon: ChefHat, screen: "R1" },
   { href: "/recipes/new", label: "Recipe Editor", icon: FilePlus2, screen: "R2" },
   { href: "/recipes/trials", label: "Scale-up Trials", icon: FlaskConical, screen: "R4" },
+  { href: "/production/forecast", label: "Sales & Demand Forecast", icon: LineChart, screen: "R5" },
   { href: "/production/plan", label: "Production Plan", icon: CalendarClock, screen: "R5" },
   { href: "/production/batches", label: "Production Batches", icon: Flame, screen: "R6" },
   { href: "/production/quality", label: "Batch Quality Check", icon: BadgeCheck, screen: "R7" },
-  { href: "/production/semi-prepared", label: "Semi-Prepared Stock", icon: Soup, screen: "R8" },
+  { href: "/production/semi-prepared", label: "Finished & Semi-Prepared", icon: Soup, screen: "R8" },
   { href: "/production/history", label: "Batch History & Variance", icon: BarChart3, screen: "R9" },
 ];
 

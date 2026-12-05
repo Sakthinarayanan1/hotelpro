@@ -1,7 +1,8 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, Menu, Search, User } from "lucide-react";
+import { Menu, Search, User } from "lucide-react";
+import { NotificationsBell } from "@/components/layout/NotificationsBell";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useCatalogueStore } from "@/store/useCatalogueStore";
@@ -50,6 +51,11 @@ const titles: Record<string, string> = {
   "/production/quality": "R7 · Batch Quality Check",
   "/production/semi-prepared": "R8 · Semi-prepared Stock",
   "/production/history": "R9 · Batch History & Variance",
+  "/orders/create": "O1 · Create & Track Orders",
+  "/orders/planning": "O2 · Admin Order Planning",
+  "/orders/stock-verify": "O3 · Store Stock Verification",
+  "/orders/kitchen": "O4 · Chef Kitchen Processing",
+  "/orders/urgent-requests": "O5 · Urgent Replenishment",
 };
 
 export function Header() {
@@ -79,6 +85,7 @@ export function Header() {
   const isProcurement = pathname.startsWith("/procurement");
   const isStock = pathname.startsWith("/stock");
   const isRecipes = pathname.startsWith("/recipes") || pathname.startsWith("/production");
+  const isOrders = pathname.startsWith("/orders");
 
   const title =
     titles[pathname] ||
@@ -127,7 +134,9 @@ export function Header() {
             {title}
           </h1>
           <p className="text-xs text-slate-500">
-            {isRecipes
+            {isOrders
+              ? "Order Planning & Kitchen Workflow"
+              : isRecipes
               ? "Module 4 · Recipes & Production"
               : isProcurement
               ? "Module 2 · Purchase & Procurement"
@@ -157,6 +166,8 @@ export function Header() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="admin">Admin</SelectItem>
+            <SelectItem value="manager">Manager</SelectItem>
+            <SelectItem value="cashier">Cashier</SelectItem>
             <SelectItem value="purchase_manager">Purchase Manager</SelectItem>
             <SelectItem value="store_manager">Store Manager</SelectItem>
             <SelectItem value="store_keeper">Store Keeper</SelectItem>
@@ -169,9 +180,7 @@ export function Header() {
           </SelectContent>
         </Select>
 
-        <Button variant="ghost" size="icon">
-          <Bell className="h-5 w-5 text-slate-500" />
-        </Button>
+        <NotificationsBell />
         <div className="hidden h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary sm:flex">
           <User className="h-4 w-4" />
         </div>

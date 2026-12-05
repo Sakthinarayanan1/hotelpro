@@ -25,6 +25,10 @@ export function formatRoleLabel(role: UserRole): string {
   switch (role) {
     case "admin":
       return "Admin";
+    case "manager":
+      return "Manager";
+    case "cashier":
+      return "Cashier";
     case "purchase_manager":
       return "Purchase Manager";
     case "store_manager":

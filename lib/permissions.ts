@@ -2,6 +2,7 @@ import type { UserRole } from "@/types";
 import type { ProcurementScreenId } from "@/types/procurement";
 import type { StockScreenId } from "@/types/stock";
 import type { RecipeScreenId } from "@/types/recipes";
+import type { OrderPlanningScreenId } from "@/types/order-planning";
 
 // ---------------------------------------------------------------------------
 // Centralised Role-Based Access Control
@@ -26,10 +27,13 @@ export type ScreenId =
   | ProcurementScreenId
   | CatalogueScreenId
   | StockScreenId
-  | RecipeScreenId;
+  | RecipeScreenId
+  | OrderPlanningScreenId;
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   admin: "Admin",
+  manager: "Manager",
+  cashier: "Cashier",
   purchase_manager: "Purchase Manager",
   store_manager: "Store Manager",
   store_keeper: "Store Keeper",
@@ -82,7 +86,16 @@ export const SCREEN_PERMISSIONS: Record<ScreenId, UserRole[]> = {
   S1: ["store_manager", "store_keeper", "owner", "admin"],
   S2: ["store_manager", "store_keeper", "purchase_manager", "admin"],
   S3: ["store_manager", "store_keeper", "accounts", "admin"],
-  S4: ["chef", "store_keeper", "store_manager", "purchase_manager", "owner", "admin"],
+  S4: [
+    "chef",
+    "kitchen_head",
+    "kitchen_floor",
+    "store_keeper",
+    "store_manager",
+    "purchase_manager",
+    "owner",
+    "admin",
+  ],
   S5: ["store_manager", "store_keeper", "owner", "admin"],
   S6: ["store_keeper", "admin"],
   S7: ["store_manager", "store_keeper", "purchase_manager", "admin"],
@@ -95,11 +108,25 @@ export const SCREEN_PERMISSIONS: Record<ScreenId, UserRole[]> = {
   R2: ["admin", "kitchen_head"],
   R3: ["admin", "kitchen_floor"],
   R4: ["admin", "kitchen_head"],
-  R5: ["admin", "owner", "kitchen_head"],
-  R6: ["admin", "kitchen_floor"],
+  R5: ["admin", "owner", "kitchen_head", "store_manager"],
+  R6: ["admin", "kitchen_floor", "chef", "kitchen_head"],
   R7: ["admin", "quality_staff"],
-  R8: ["admin", "kitchen_floor"],
-  R9: ["admin", "owner", "kitchen_head", "quality_staff"],
+  R8: [
+    "admin",
+    "kitchen_floor",
+    "chef",
+    "kitchen_head",
+    "store_manager",
+    "store_keeper",
+  ],
+  R9: ["admin", "owner", "kitchen_head", "quality_staff", "store_manager"],
+
+  // Order Planning, Stock Allocation & Kitchen Workflow
+  O1: ["admin", "manager", "cashier"],
+  O2: ["admin"],
+  O3: ["admin", "store_manager"],
+  O4: ["admin", "chef"],
+  O5: ["admin", "store_manager"],
 };
 
 export const SCREEN_LABELS: Record<ScreenId, string> = {
@@ -145,8 +172,13 @@ export const SCREEN_LABELS: Record<ScreenId, string> = {
   R5: "R5 · Production Plan",
   R6: "R6 · Production Batch",
   R7: "R7 · Batch Quality Check",
-  R8: "R8 · Semi-prepared Stock",
+  R8: "R8 · Finished & Semi-Prepared Stock",
   R9: "R9 · Batch History & Variance",
+  O1: "O1 · Create & Track Orders",
+  O2: "O2 · Admin Order Planning",
+  O3: "O3 · Store Stock Verification",
+  O4: "O4 · Chef Kitchen Processing",
+  O5: "O5 · Urgent Replenishment",
 };
 
 export function canViewScreen(role: UserRole, screen: ScreenId): boolean {
@@ -201,9 +233,19 @@ export type PermissionAction =
   | "recipe.edit"
   | "recipe.approve"
   | "production.plan"
+  | "production.verifyStock"
+  | "sales.record"
+  | "forecast.calendar"
   | "production.execute"
+  | "production.assignChef"
+  | "production.distribute"
   | "quality.inspect"
-  | "semiPrepared.consume";
+  | "semiPrepared.consume"
+  | "order.create"
+  | "order.plan"
+  | "order.verifyStock"
+  | "order.cook"
+  | "order.urgentReplenish";
 
 export const ACTION_PERMISSIONS: Record<PermissionAction, UserRole[]> = {
   "catalogue.addItem": ["admin", "purchase_manager"],
@@ -213,7 +255,7 @@ export const ACTION_PERMISSIONS: Record<PermissionAction, UserRole[]> = {
   "catalogue.reviewSuggestions": ["admin", "purchase_manager"],
   "catalogue.mergeItems": ["admin"],
 
-  "pr.create": ["purchase_manager", "store_manager", "store_keeper"],
+  "pr.create": ["admin", "purchase_manager", "store_manager", "store_keeper"],
   "pr.review": ["purchase_manager"],
   "pr.submitQuote": ["purchase_manager"],
   "po.create": ["purchase_manager"],
@@ -234,7 +276,14 @@ export const ACTION_PERMISSIONS: Record<PermissionAction, UserRole[]> = {
   "reorder.setLevel": ["store_manager", "store_keeper", "admin"],
   "reorder.raiseRequest": ["store_manager", "store_keeper", "admin"],
   "reorder.review": ["purchase_manager"],
-  "stockIssue.request": ["chef", "store_keeper", "store_manager", "admin"],
+  "stockIssue.request": [
+    "chef",
+    "kitchen_head",
+    "kitchen_floor",
+    "store_keeper",
+    "store_manager",
+    "admin",
+  ],
   "stockIssue.review": ["store_keeper", "store_manager", "admin"],
   "stockIssue.issue": ["store_keeper", "store_manager", "admin"],
   "stockIssue.directIssue": ["store_keeper", "store_manager", "admin"],
@@ -242,9 +291,24 @@ export const ACTION_PERMISSIONS: Record<PermissionAction, UserRole[]> = {
   "recipe.edit": ["admin", "kitchen_head"],
   "recipe.approve": ["admin", "kitchen_head"],
   "production.plan": ["admin", "kitchen_head"],
-  "production.execute": ["admin", "kitchen_floor"],
+  "production.verifyStock": ["admin", "store_manager"],
+  "sales.record": ["admin"],
+  "forecast.calendar": ["admin"],
+  "production.execute": ["admin", "kitchen_floor", "chef", "kitchen_head"],
+  "production.assignChef": ["admin", "kitchen_head"],
+  "production.distribute": [
+    "admin",
+    "kitchen_floor",
+    "store_keeper",
+    "store_manager",
+  ],
   "quality.inspect": ["admin", "quality_staff"],
   "semiPrepared.consume": ["admin", "kitchen_floor"],
+  "order.create": ["admin", "manager", "cashier"],
+  "order.plan": ["admin"],
+  "order.verifyStock": ["admin", "store_manager"],
+  "order.cook": ["admin", "chef"],
+  "order.urgentReplenish": ["admin", "store_manager"],
 };
 
 export const PERMISSION_LABELS: Record<PermissionAction, string> = {
@@ -281,9 +345,19 @@ export const PERMISSION_LABELS: Record<PermissionAction, string> = {
   "recipe.edit": "create and edit recipes",
   "recipe.approve": "approve recipe versions after trials",
   "production.plan": "generate production plans and batches",
+  "production.verifyStock": "verify and allocate ingredients for production plans",
+  "sales.record": "record and correct outlet sales history",
+  "forecast.calendar": "configure holidays, festivals and local demand events",
   "production.execute": "execute production batches and SOPs",
+  "production.assignChef": "assign batches to kitchen chefs",
+  "production.distribute": "distribute approved finished goods to outlets",
   "quality.inspect": "inspect and pass/reject production batches",
   "semiPrepared.consume": "consume semi-prepared stock",
+  "order.create": "create and submit customer orders",
+  "order.plan": "consolidate orders and assign plans",
+  "order.verifyStock": "verify and allocate store stock for order plans",
+  "order.cook": "accept plans, cook orders, and raise urgent stock requests",
+  "order.urgentReplenish": "resolve urgent stock requests via transfer, issue, or purchase",
 };
 
 export function canPerform(role: UserRole, action: PermissionAction): boolean {
@@ -350,11 +424,17 @@ export function screenForPath(pathname: string): ScreenId | null {
   if (path.endsWith("/sop") && path.startsWith("/recipes/")) return "R3";
   if (path.startsWith("/recipes/")) return "R2";
 
-  if (path === "/production/plan") return "R5";
+  if (path === "/production/plan" || path === "/production/forecast") return "R5";
   if (path === "/production/batches" || path.startsWith("/production/batches/")) return "R6";
   if (path === "/production/quality") return "R7";
   if (path === "/production/semi-prepared") return "R8";
   if (path === "/production/history") return "R9";
+
+  if (path === "/orders/create") return "O1";
+  if (path === "/orders/planning") return "O2";
+  if (path === "/orders/stock-verify") return "O3";
+  if (path === "/orders/kitchen") return "O4";
+  if (path === "/orders/urgent-requests") return "O5";
 
   return null;
 }
@@ -366,12 +446,14 @@ export function screenForPath(pathname: string): ScreenId | null {
 
 const DEFAULT_ROUTES: Record<UserRole, string> = {
   admin: "/",
+  manager: "/orders/create",
+  cashier: "/orders/create",
   purchase_manager: "/",
-  store_manager: "/procurement/requests",
+  store_manager: "/orders/stock-verify",
   store_keeper: "/procurement/requests",
   accounts: "/procurement/bills",
   owner: "/procurement/vendors/statements",
-  chef: "/stock/issue",
+  chef: "/orders/kitchen",
   kitchen_head: "/recipes",
   kitchen_floor: "/production/batches",
   quality_staff: "/production/quality",

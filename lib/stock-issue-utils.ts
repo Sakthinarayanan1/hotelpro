@@ -155,6 +155,10 @@ export function identityForRole(role: UserRole): { name: string; role: string } 
   switch (role) {
     case "chef":
       return { name: "Chef Arjun Mehta", role: "Chef" };
+    case "kitchen_head":
+      return { name: "Arjun Mehta", role: "Kitchen Head" };
+    case "kitchen_floor":
+      return { name: "Meera Krishnan", role: "Kitchen Staff" };
     case "store_keeper":
       return { name: "Rakesh Pillai", role: "Store Keeper" };
     case "store_manager":

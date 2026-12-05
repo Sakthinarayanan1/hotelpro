@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { BarChart3, Search, Eye, AlertTriangle } from "lucide-react";
+import { BarChart3, Search, Eye, AlertTriangle, Truck, PackageX, Scale } from "lucide-react";
 import {
   BarChart,
   Bar,
@@ -13,7 +13,16 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { useRecipeStore } from "@/store/useRecipeStore";
+import { useCatalogueStore } from "@/store/useCatalogueStore";
 import { formatINR, round2 } from "@/lib/procurement-utils";
+import {
+  batchSourceLabel,
+  isDailySource,
+  isEventSource,
+  productionSourceLabel,
+  sourceBadgeClass,
+  sumDistributed,
+} from "@/lib/production-utils";
 import { batchStatusBadgeClass, computeBatchVariance } from "@/lib/recipe-utils";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -30,11 +39,13 @@ import {
 
 export default function BatchHistoryVariancePage() {
   const { recipes, batches } = useRecipeStore();
+  const itemsById = useCatalogueStore((s) => s.itemsById);
 
   const [search, setSearch] = useState("");
   const [recipeFilter, setRecipeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [outletFilter, setOutletFilter] = useState("all");
+  const [sourceFilter, setSourceFilter] = useState("all");
 
   const outlets = useMemo(
     () => Array.from(new Set(batches.map((b) => b.outlet))).sort(),
@@ -47,6 +58,8 @@ export default function BatchHistoryVariancePage() {
       if (recipeFilter !== "all" && b.recipeId !== recipeFilter) return false;
       if (statusFilter !== "all" && b.status !== statusFilter) return false;
       if (outletFilter !== "all" && b.outlet !== outletFilter) return false;
+      if (sourceFilter === "daily" && !isDailySource(b.sourceType)) return false;
+      if (sourceFilter === "event" && !isEventSource(b.sourceType)) return false;
       if (q) {
         const r = recipes.find((x) => x.id === b.recipeId);
         return (
@@ -56,7 +69,7 @@ export default function BatchHistoryVariancePage() {
       }
       return true;
     });
-  }, [batches, recipeFilter, statusFilter, outletFilter, search, recipes]);
+  }, [batches, recipeFilter, statusFilter, outletFilter, sourceFilter, search, recipes]);
 
   const chartData = useMemo(
     () =>
@@ -69,6 +82,43 @@ export default function BatchHistoryVariancePage() {
   );
 
   const rejectedBatches = batches.filter((b) => b.status === "Rejected");
+
+  const distributionRows = useMemo(
+    () =>
+      filtered
+        .flatMap((b) =>
+          (b.distributions ?? []).map((d) => ({ batch: b, distribution: d }))
+        )
+        .sort((a, b) =>
+          b.distribution.distributedAt.localeCompare(a.distribution.distributedAt)
+        ),
+    [filtered]
+  );
+
+  const wastageRows = useMemo(
+    () =>
+      filtered
+        .flatMap((b) =>
+          b.wastages.map((w) => ({ batch: b, wastage: w }))
+        )
+        .sort((a, b) => b.wastage.recordedAt.localeCompare(a.wastage.recordedAt)),
+    [filtered]
+  );
+
+  const usageVariances = useMemo(
+    () =>
+      filtered.flatMap((b) =>
+        b.ingredientUsages
+          .filter((u) => Math.abs(u.actualQty - u.standardQty) > 0.001)
+          .map((u) => ({
+            batch: b,
+            usage: u,
+            varianceQty: round2(u.actualQty - u.standardQty),
+            varianceValue: round2((u.actualQty - u.standardQty) * u.actualUnitCost),
+          }))
+      ),
+    [filtered]
+  );
 
   return (
     <div className="space-y-6">
@@ -83,7 +133,7 @@ export default function BatchHistoryVariancePage() {
 
       {/* Filters */}
       <Card>
-        <CardContent className="grid gap-3 p-4 md:grid-cols-4">
+        <CardContent className="grid gap-3 p-4 md:grid-cols-5">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input
@@ -117,6 +167,16 @@ export default function BatchHistoryVariancePage() {
                   {o}
                 </SelectItem>
               ))}
+            </SelectContent>
+          </Select>
+          <Select value={sourceFilter} onValueChange={setSourceFilter}>
+            <SelectTrigger>
+              <SelectValue placeholder="All Sources" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Sources</SelectItem>
+              <SelectItem value="daily">Daily Production</SelectItem>
+              <SelectItem value="event">Event Production</SelectItem>
             </SelectContent>
           </Select>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -198,6 +258,14 @@ export default function BatchHistoryVariancePage() {
                       <p className="text-xs text-slate-500">
                         v{b.versionNumber} · {b.outlet} · {b.plannedDate}
                       </p>
+                      <Badge className={sourceBadgeClass(b.sourceType)}>
+                        {productionSourceLabel(b.sourceType)}
+                      </Badge>
+                      {b.mealPeriod && (
+                        <span className="mt-0.5 block text-[10px] text-slate-500">
+                          {b.mealPeriod}
+                        </span>
+                      )}
                     </td>
                     <td className="py-3 text-xs">
                       <strong>{b.actualOutputQty}</strong> / {b.plannedQty} {b.outputUnit}
@@ -242,6 +310,203 @@ export default function BatchHistoryVariancePage() {
                   </tr>
                 );
               })}
+            </tbody>
+          </table>
+        </CardContent>
+      </Card>
+
+      {/* Ingredient consumption variance */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Scale className="h-4 w-4 text-primary" /> Ingredient Consumption Variance (
+            {usageVariances.length})
+          </CardTitle>
+          <CardDescription>
+            Actual usage versus the approved recipe standard, with cost impact.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-slate-100 text-left text-xs text-slate-500">
+                <th className="pb-2.5 font-medium">Batch</th>
+                <th className="pb-2.5 font-medium">Ingredient</th>
+                <th className="pb-2.5 font-medium">Standard</th>
+                <th className="pb-2.5 font-medium">Actual</th>
+                <th className="pb-2.5 font-medium">Variance</th>
+                <th className="pb-2.5 font-medium">Cost Impact</th>
+              </tr>
+            </thead>
+            <tbody>
+              {usageVariances.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-6 text-center text-xs text-slate-400">
+                    No ingredient consumption variance in this filter.
+                  </td>
+                </tr>
+              ) : (
+                usageVariances.map(({ batch, usage, varianceQty, varianceValue }) => (
+                  <tr key={`${batch.id}-${usage.ingredientId}`} className="border-b border-slate-50">
+                    <td className="py-2.5 font-mono text-xs text-primary">{batch.batchNumber}</td>
+                    <td className="py-2.5">
+                      {itemsById[usage.itemId]?.name ?? usage.itemId}
+                    </td>
+                    <td className="py-2.5 text-slate-600">
+                      {usage.standardQty} {usage.unit}
+                    </td>
+                    <td className="py-2.5">
+                      {usage.actualQty} {usage.unit}
+                    </td>
+                    <td
+                      className={cn(
+                        "py-2.5 font-medium",
+                        varianceQty > 0 ? "text-red-600" : "text-emerald-700"
+                      )}
+                    >
+                      {varianceQty > 0 ? "+" : ""}
+                      {varianceQty} {usage.unit}
+                    </td>
+                    <td className="py-2.5 text-xs">
+                      {formatINR(varianceValue)}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </CardContent>
+      </Card>
+
+      {/* Distribution history */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Truck className="h-4 w-4 text-primary" /> Outlet Distribution History (
+            {distributionRows.length})
+          </CardTitle>
+          <CardDescription>
+            Issued and received quantities by batch and destination outlet.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-slate-100 text-left text-xs text-slate-500">
+                <th className="pb-2.5 font-medium">Batch</th>
+                <th className="pb-2.5 font-medium">Source</th>
+                <th className="pb-2.5 font-medium">Outlet</th>
+                <th className="pb-2.5 font-medium">Issued</th>
+                <th className="pb-2.5 font-medium">Received</th>
+                <th className="pb-2.5 font-medium">Distributed At</th>
+                <th className="pb-2.5 font-medium">Total Distributed</th>
+              </tr>
+            </thead>
+            <tbody>
+              {distributionRows.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-6 text-center text-xs text-slate-400">
+                    No outlet distribution recorded yet.
+                  </td>
+                </tr>
+              ) : (
+                distributionRows.map(({ batch, distribution }) => (
+                  <tr
+                    key={distribution.id}
+                    className="border-b border-slate-50"
+                  >
+                    <td className="py-2.5 font-mono text-xs text-primary">
+                      <Link
+                        href={`/production/batches/${batch.id}`}
+                        className="hover:underline"
+                      >
+                        {batch.batchNumber}
+                      </Link>
+                    </td>
+                    <td className="py-2.5">
+                      <Badge className={sourceBadgeClass(batch.sourceType)}>
+                        {batchSourceLabel(batch)}
+                      </Badge>
+                    </td>
+                    <td className="py-2.5">{distribution.outlet}</td>
+                    <td className="py-2.5">
+                      {distribution.qty} {distribution.unit}
+                    </td>
+                    <td className="py-2.5">
+                      {distribution.receivedQty} {distribution.unit}
+                    </td>
+                    <td className="py-2.5 text-xs text-slate-600">
+                      {distribution.distributedAt.slice(0, 16).replace("T", " ")}
+                    </td>
+                    <td className="py-2.5 text-xs font-medium">
+                      {sumDistributed(batch)} {batch.outputUnit}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </CardContent>
+      </Card>
+
+      {/* Wastage & rejection report */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <PackageX className="h-4 w-4 text-primary" /> Wastage & Rejection Report (
+            {wastageRows.length})
+          </CardTitle>
+          <CardDescription>
+            Every rejected or wasted quantity with its reason and source batch.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-slate-100 text-left text-xs text-slate-500">
+                <th className="pb-2.5 font-medium">Batch</th>
+                <th className="pb-2.5 font-medium">Type</th>
+                <th className="pb-2.5 font-medium">Quantity</th>
+                <th className="pb-2.5 font-medium">Reason</th>
+                <th className="pb-2.5 font-medium">Recorded At</th>
+              </tr>
+            </thead>
+            <tbody>
+              {wastageRows.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-6 text-center text-xs text-slate-400">
+                    No wastage or rejection recorded in this filter.
+                  </td>
+                </tr>
+              ) : (
+                wastageRows.map(({ batch, wastage }) => (
+                  <tr key={wastage.id} className="border-b border-slate-50">
+                    <td className="py-2.5 font-mono text-xs text-primary">
+                      {batch.batchNumber}
+                    </td>
+                    <td className="py-2.5">
+                      <Badge
+                        variant={
+                          wastage.reason.toLowerCase().includes("reject")
+                            ? "destructive"
+                            : "outline"
+                        }
+                      >
+                        {wastage.reason.toLowerCase().includes("reject")
+                          ? "Rejection"
+                          : "Wastage"}
+                      </Badge>
+                    </td>
+                    <td className="py-2.5 font-medium">
+                      {wastage.qty} {wastage.unit}
+                    </td>
+                    <td className="py-2.5 text-xs text-slate-600">{wastage.reason}</td>
+                    <td className="py-2.5 text-xs text-slate-600">
+                      {wastage.recordedAt.slice(0, 16).replace("T", " ")}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </CardContent>

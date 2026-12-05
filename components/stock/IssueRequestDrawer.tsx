@@ -527,6 +527,33 @@ export function IssueRequestDrawer({
                                     <span className="text-[10px] text-slate-400">
                                       of {formatQty(remaining)} approved
                                     </span>
+                                    <span className="text-[10px] text-slate-500">
+                                      {mode === "Transfer"
+                                        ? `Destination after: ${formatQty(
+                                            stockAt(
+                                              stockMap[item.itemId],
+                                              destinationStore
+                                            ) + (Number.isFinite(qty) ? qty : 0)
+                                          )} ${item.unit}`
+                                        : `After issue: ${formatQty(
+                                            Math.max(
+                                              0,
+                                              available - (Number.isFinite(qty) ? qty : 0)
+                                            )
+                                          )} ${item.unit}`}
+                                    </span>
+                                    {mode === "Transfer" && (
+                                      <span className="text-[10px] text-slate-400">
+                                        Source after:{" "}
+                                        {formatQty(
+                                          Math.max(
+                                            0,
+                                            available - (Number.isFinite(qty) ? qty : 0)
+                                          )
+                                        )}{" "}
+                                        {item.unit}
+                                      </span>
+                                    )}
                                     {qty > available && (
                                       <span className="text-[10px] font-medium text-red-600">
                                         Exceeds available stock
